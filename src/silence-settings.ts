@@ -26,7 +26,7 @@ export async function loadSilenceSettings(options: SilenceSettingsOptions = {}):
     const raw = await fs.readFile(settingsFilePath(env), "utf8");
     const parsed = JSON.parse(raw) as Partial<SilenceSettings>;
     return {
-      silenceMs: typeof parsed.silenceMs === "number" && parsed.silenceMs > 0 ? parsed.silenceMs : DEFAULTS.silenceMs,
+      silenceMs: typeof parsed.silenceMs === "number" && parsed.silenceMs >= 0 ? parsed.silenceMs : DEFAULTS.silenceMs,
       threshold: typeof parsed.threshold === "number" && parsed.threshold > 0 ? parsed.threshold : DEFAULTS.threshold,
     };
   } catch {
@@ -41,7 +41,7 @@ export async function saveSilenceSettings(
   const env = options.env ?? process.env;
   const current = await loadSilenceSettings(options);
   const next: SilenceSettings = {
-    silenceMs: typeof settings.silenceMs === "number" && settings.silenceMs > 0 ? settings.silenceMs : current.silenceMs,
+    silenceMs: typeof settings.silenceMs === "number" && settings.silenceMs >= 0 ? settings.silenceMs : current.silenceMs,
     threshold: typeof settings.threshold === "number" && settings.threshold > 0 ? settings.threshold : current.threshold,
   };
 

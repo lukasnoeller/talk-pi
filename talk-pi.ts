@@ -383,8 +383,8 @@ export default function (pi: ExtensionAPI) {
             const input = await ctx.ui.input?.("Silence delay in seconds", currentSeconds, { overlay: true });
             if (input === undefined) return;
             const seconds = Number(String(input).trim());
-            if (!Number.isFinite(seconds) || seconds <= 0) {
-              ctx.ui.notify("Invalid silence delay", "error");
+            if (!Number.isFinite(seconds) || seconds < 0 || seconds > 60) {
+              ctx.ui.notify("Silence delay must be between 0 and 60 seconds", "error");
               return;
             }
             silenceSettings = { ...silenceSettings, silenceMs: Math.round(seconds * 1000) };

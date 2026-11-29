@@ -17,6 +17,9 @@ async function run() {
   await saveSilenceSettings({ silenceMs: 600 }, { env });
   assert.deepEqual(await loadSilenceSettings({ env }), { silenceMs: 600, threshold: 200 });
 
+  await saveSilenceSettings({ silenceMs: 0 }, { env });
+  assert.deepEqual(await loadSilenceSettings({ env }), { silenceMs: 0, threshold: 200 });
+
   fs.rmSync(dir, { recursive: true, force: true });
 }
 
