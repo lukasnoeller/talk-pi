@@ -10,12 +10,15 @@ export type PlaybackQueueItem = {
   createdAt: number;
 };
 
+export type SpeechPhase = "thinking" | "speaking" | "idle";
+
 export type PlaybackQueueOptions = {
   synthesize?: typeof synthesizeSpeechToWav;
   player?: WavPlayer;
   isRecordingBlocked?: () => boolean;
   onNotify?: (message: string, level: "info" | "warning" | "error") => void;
   onStatus?: (message: string) => void;
+  onSpeechPhase?: (phase: SpeechPhase) => void;
   piper?: PiperClientOptions | (() => PiperClientOptions | Promise<PiperClientOptions>);
 };
 
@@ -58,6 +61,10 @@ export function createPlaybackQueue(options: PlaybackQueueOptions = {}): Playbac
     options.onStatus?.(formatSpokenReplyStatus(kind, detail));
   };
 
+  const phase = (next: SpeechPhase) => {
+    options.onSpeechPhase?.(next);
+  };
+
   const process = async (): Promise<void> => {
     if (busy || isBlocked() || !queue.length) return;
     busy = true;
@@ -77,6 +84,7 @@ export function createPlaybackQueue(options: PlaybackQueueOptions = {}): Playbac
         let jobState: SpeechJobState = "complete";
         try {
           job.setState("synthesizing");
+          phase("thinking");
           status("synthesizing", text.slice(0, 32));
           const result = await synthesize(text);
           audioPath = result.audioPath;
@@ -101,6 +109,7 @@ export function createPlaybackQueue(options: PlaybackQueueOptions = {}): Playbac
 
           status("ready", pathBase(audioPath));
           activePlayback = true;
+          phase("speaking");
           job.setState("playing");
           status("playing", pathBase(audioPath));
           await player.play(audioPath);
@@ -149,6 +158,8 @@ export function createPlaybackQueue(options: PlaybackQueueOptions = {}): Playbac
       stopping = false;
       if (shouldRestart) {
         void process();
+      } else {
+        phase("idle");
       }
     }
   };

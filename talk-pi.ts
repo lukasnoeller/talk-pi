@@ -47,6 +47,7 @@ type ExtensionContext = {
 type ExtensionAPI = {
   on(event: string, handler: (event: any, ctx: ExtensionContext) => void | Promise<void>): void;
   registerCommand?(name: string, command: { description: string; handler: (args: string, ctx: ExtensionContext) => void | Promise<void> }): void;
+  events: { emit(channel: string, data: unknown): void };
 };
 
 export default function (pi: ExtensionAPI) {
@@ -85,6 +86,9 @@ export default function (pi: ExtensionAPI) {
       if (activeCtx) {
         syncStatus(activeCtx);
       }
+    },
+    onSpeechPhase: (phase) => {
+      pi.events.emit("talk-pi:speech-phase", { phase });
     },
     piper: async () => ({
       ...(await resolvePiperRuntimeConfig({
@@ -129,6 +133,7 @@ export default function (pi: ExtensionAPI) {
     await persistVoiceSettingsMute(muted);
     await playbackQueue.setMuted(muted);
     syncStatus(ctx);
+    pi.events.emit("talk-pi:mute", { muted });
   };
 
   const toggleMute = async (ctx: ExtensionContext): Promise<void> => {
@@ -143,6 +148,7 @@ export default function (pi: ExtensionAPI) {
     piperSelection = startupState.selection;
     muteState = startupState.muteState;
     await playbackQueue.setMuted(muteState.isMuted());
+    pi.events.emit("talk-pi:mute", { muted: muteState.isMuted() });
     syncStatus(ctx);
 
     void ensurePiperTool({
@@ -251,10 +257,22 @@ export default function (pi: ExtensionAPI) {
     });
   });
 
+  pi.on("message_start", async (event) => {
+    if (event?.message?.role === "assistant") {
+      pi.events.emit("talk-pi:speech-phase", { phase: "thinking" });
+    }
+  });
+
   pi.on("message_end", async (event) => {
     const text = extractAssistantReplyText(event?.message);
     if (text) {
       void playbackQueue.enqueue(text);
+    }
+  });
+
+  pi.on("agent_settled", async () => {
+    if (!playbackQueue.isPlaying() && playbackQueue.pendingCount() === 0) {
+      pi.events.emit("talk-pi:speech-phase", { phase: "idle" });
     }
   });
 
