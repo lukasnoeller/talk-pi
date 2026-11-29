@@ -16,6 +16,7 @@ import { loadTalkPiConfig } from "./src/config.ts";
 import { loadVoiceSettingsStartupState, persistVoiceSettingsMute } from "./src/voice-settings.ts";
 import { ensurePiperTool } from "./src/tools-bootstrap.ts";
 import { loadModeSetting, saveModeSetting, type TalkPiMode } from "./src/mode-settings.ts";
+import { createContainerManager } from "./src/satellite/container-manager.ts";
 
 type ExtensionContext = {
   ui: {
@@ -58,6 +59,20 @@ export default function (pi: ExtensionAPI) {
   let muteState = createMuteState();
   let piperSelection: PiperPreferenceResolution | undefined;
   let mode: TalkPiMode = "push-to-talk";
+  const containerManager = createContainerManager({ composeDir: config.composeDir });
+
+  const syncContainerWithMode = async (nextMode: TalkPiMode): Promise<void> => {
+    try {
+      if (nextMode === "headless") {
+        await containerManager.start();
+      } else {
+        await containerManager.stop();
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      activeCtx?.ui.notify(`Satellite ${nextMode === "headless" ? "start" : "stop"} failed: ${message}`, "error");
+    }
+  };
 
   const voiceSession = createVoiceCaptureSession(
     (message, level) => {
@@ -148,6 +163,9 @@ export default function (pi: ExtensionAPI) {
   pi.on("session_start", async (_event, ctx) => {
     activeCtx = ctx;
     mode = await loadModeSetting();
+    if (mode === "headless") {
+      void syncContainerWithMode(mode);
+    }
     const startupState = await loadVoiceSettingsStartupState();
     piperSelection = startupState.selection;
     muteState = startupState.muteState;
@@ -300,6 +318,7 @@ export default function (pi: ExtensionAPI) {
           const nextMode: TalkPiMode = index === 1 ? "headless" : "push-to-talk";
           mode = nextMode;
           await saveModeSetting(nextMode);
+          await syncContainerWithMode(nextMode);
           ctx.ui.notify(`Mode set to ${nextMode === "headless" ? "Headless" : "Push-to-talk"}`, "info");
           syncStatus(ctx);
         },

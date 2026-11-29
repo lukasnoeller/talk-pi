@@ -1,3 +1,5 @@
+import os from "node:os";
+import path from "node:path";
 import { defaultTemporaryWavRoot } from "./tts/temp-wav.ts";
 import { executableName, resolveToolPath } from "./tools.ts";
 
@@ -22,6 +24,7 @@ export type TalkPiConfig = {
   shortcuts: TalkPiShortcutConfig;
   piper: TalkPiPiperConfig;
   whisper: TalkPiWhisperConfig;
+  composeDir: string;
 };
 
 const DEFAULT_SHORTCUTS: TalkPiShortcutConfig = {
@@ -49,6 +52,10 @@ function defaultPiperModelPath(env: NodeJS.ProcessEnv): string {
 
 function defaultWhisperModelPath(env: NodeJS.ProcessEnv): string {
   return resolveToolPath(["whisper", "models", "ggml-base.bin"], { env });
+}
+
+function defaultComposeDir(): string {
+  return path.join(os.homedir(), "pi-hal-9000");
 }
 
 function resolveShortcuts(env: NodeJS.ProcessEnv): TalkPiShortcutConfig {
@@ -82,5 +89,6 @@ export function loadTalkPiConfig(env: NodeJS.ProcessEnv = process.env): TalkPiCo
       modelPath: normalizedPath(env.TALK_PI_WHISPER_MODEL_PATH) ?? defaultWhisperModelPath(env),
       modelUrl: normalizedPath(env.TALK_PI_WHISPER_MODEL_URL) ?? DEFAULT_WHISPER_MODEL_URL,
     },
+    composeDir: normalizedPath(env.TALK_PI_COMPOSE_DIR) ?? defaultComposeDir(),
   };
 }
