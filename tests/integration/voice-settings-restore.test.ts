@@ -44,11 +44,13 @@ async function run() {
       await persistVoiceSettingsMute(nextMuted, { env: fixture.env });
     },
     getStatusText: () => `Voice Language: ${startup.selection.outputLabel} | Muted: ${startup.muteState.isMuted() ? "yes" : "no"}`,
+    getModeLabel: () => "Push-to-talk",
+    chooseMode: async () => undefined,
     chooseVoiceLanguage: async () => undefined,
   });
 
   assert.ok(titles[0]?.includes("Muted"));
-  assert.deepEqual(optionSets[0], ["Status", "Voice Language", "Unmute", "Close"]);
+  assert.deepEqual(optionSets[0], ["Status", "Voice Language", "Mode", "Unmute", "Close"]);
   assert.ok(notifications.some((message) => message.includes("Voice Language: English - Lessac")));
 }
 

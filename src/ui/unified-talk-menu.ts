@@ -11,13 +11,15 @@ export type UnifiedTalkMenuState = {
   isMuted(): boolean;
   setMuted(nextMuted: boolean): Promise<void> | void;
   getStatusText(): string;
+  getModeLabel(): string;
   chooseVoiceLanguage(): Promise<void> | void;
+  chooseMode(): Promise<void> | void;
 };
 
 export async function openUnifiedTalkMenu(ctx: UnifiedTalkMenuContext, state: UnifiedTalkMenuState): Promise<void> {
   while (true) {
     const isMuted = state.isMuted();
-    const title = `Talk-pi menu (${isMuted ? "Muted" : "Unmuted"})`;
+    const title = `Talk-pi menu (${state.getModeLabel()}, ${isMuted ? "Muted" : "Unmuted"})`;
     const options = buildUnifiedMenuOptions(isMuted);
     const choice = await ctx.ui.select(title, options, { overlay: true });
     const action = parseUnifiedMenuAction(choice, isMuted);
@@ -33,6 +35,11 @@ export async function openUnifiedTalkMenu(ctx: UnifiedTalkMenuContext, state: Un
 
     if (action === "voice-language") {
       await state.chooseVoiceLanguage();
+      continue;
+    }
+
+    if (action === "mode") {
+      await state.chooseMode();
       continue;
     }
 

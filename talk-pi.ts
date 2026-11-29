@@ -15,6 +15,7 @@ import { createVoiceCaptureSession } from "./src/voice/voice-capture.ts";
 import { loadTalkPiConfig } from "./src/config.ts";
 import { loadVoiceSettingsStartupState, persistVoiceSettingsMute } from "./src/voice-settings.ts";
 import { ensurePiperTool } from "./src/tools-bootstrap.ts";
+import { loadModeSetting, saveModeSetting, type TalkPiMode } from "./src/mode-settings.ts";
 
 type ExtensionContext = {
   ui: {
@@ -56,6 +57,7 @@ export default function (pi: ExtensionAPI) {
   const shortcutConfig = config.shortcuts;
   let muteState = createMuteState();
   let piperSelection: PiperPreferenceResolution | undefined;
+  let mode: TalkPiMode = "push-to-talk";
 
   const voiceSession = createVoiceCaptureSession(
     (message, level) => {
@@ -112,7 +114,8 @@ export default function (pi: ExtensionAPI) {
     const base = getFooterStatusText();
     const modelLabel = piperSelection?.activeModel?.label ?? path.basename(config.piper.modelPath);
     const outputLabel = piperSelection?.outputLabel ?? "Portuguese";
-    return `${base} | Voice Language: ${outputLabel} | Piper: ${modelLabel} | ${shortcutConfig.sendTranscriptKey.toUpperCase()} sends directly | ${shortcutConfig.insertTranscriptKey.toUpperCase()} inserts / toggles voice`;
+    const modeLabel = mode === "headless" ? "Headless" : "Push-to-talk";
+    return `${base} | Mode: ${modeLabel} | Voice Language: ${outputLabel} | Piper: ${modelLabel} | ${shortcutConfig.sendTranscriptKey.toUpperCase()} sends directly | ${shortcutConfig.insertTranscriptKey.toUpperCase()} inserts / toggles voice`;
   };
 
   const syncStatus = (ctx: ExtensionContext) => {
@@ -144,6 +147,7 @@ export default function (pi: ExtensionAPI) {
 
   pi.on("session_start", async (_event, ctx) => {
     activeCtx = ctx;
+    mode = await loadModeSetting();
     const startupState = await loadVoiceSettingsStartupState();
     piperSelection = startupState.selection;
     muteState = startupState.muteState;
@@ -287,6 +291,18 @@ export default function (pi: ExtensionAPI) {
           await setMuteState(nextMuted, ctx);
         },
         getStatusText: () => getMenuStatusText(),
+        getModeLabel: () => (mode === "headless" ? "Headless" : "Push-to-talk"),
+        chooseMode: async () => {
+          const labels = ["Push-to-talk", "Headless"];
+          const choice = await ctx.ui.select("Choose mode", labels, { overlay: true });
+          const index = labels.indexOf(String(choice ?? ""));
+          if (index < 0) return;
+          const nextMode: TalkPiMode = index === 1 ? "headless" : "push-to-talk";
+          mode = nextMode;
+          await saveModeSetting(nextMode);
+          ctx.ui.notify(`Mode set to ${nextMode === "headless" ? "Headless" : "Push-to-talk"}`, "info");
+          syncStatus(ctx);
+        },
         chooseVoiceLanguage: async () => {
           const selection = piperSelection ?? await resolvePiperVoiceSelection();
           if (!selection.models.length) {

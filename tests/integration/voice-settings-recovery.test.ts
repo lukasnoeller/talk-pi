@@ -36,6 +36,8 @@ async function run() {
       }
     },
     getStatusText: () => `Voice Language: ${startup.selection.outputLabel} | Muted: ${startup.muteState.isMuted() ? "yes" : "no"}`,
+    getModeLabel: () => "Push-to-talk",
+    chooseMode: async () => undefined,
     chooseVoiceLanguage: async () => undefined,
   });
 
