@@ -57,7 +57,7 @@ export function createWyomingClient(options: WyomingClientOptions = {}): Wyoming
 
       await connected;
       await this.send("describe");
-      await this.send("ping");
+      await this.send("ping", { text: null });
     },
 
     async disconnect(): Promise<void> {
