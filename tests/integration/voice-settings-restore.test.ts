@@ -46,11 +46,12 @@ async function run() {
     getStatusText: () => `Voice Language: ${startup.selection.outputLabel} | Muted: ${startup.muteState.isMuted() ? "yes" : "no"}`,
     getModeLabel: () => "Push-to-talk",
     chooseMode: async () => undefined,
+    chooseSilenceDetection: async () => undefined,
     chooseVoiceLanguage: async () => undefined,
   });
 
   assert.ok(titles[0]?.includes("Muted"));
-  assert.deepEqual(optionSets[0], ["Status", "Voice Language", "Mode", "Unmute", "Close"]);
+  assert.deepEqual(optionSets[0], ["Status", "Voice Language", "Mode", "Silence detection", "Unmute", "Close"]);
   assert.ok(notifications.some((message) => message.includes("Voice Language: English - Lessac")));
 }
 

@@ -24,6 +24,7 @@ async function run() {
     getStatusText: () => (muted ? "Muted" : "Ready"),
     getModeLabel: () => "Push-to-talk",
     chooseMode: async () => undefined,
+    chooseSilenceDetection: async () => undefined,
   });
   assert.ok(titles[0]?.includes("Muted"));
 
@@ -36,6 +37,7 @@ async function run() {
     getStatusText: () => (muted ? "Muted" : "Ready"),
     getModeLabel: () => "Push-to-talk",
     chooseMode: async () => undefined,
+    chooseSilenceDetection: async () => undefined,
   });
   assert.ok(titles[1]?.includes("Unmuted"));
 }

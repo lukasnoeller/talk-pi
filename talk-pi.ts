@@ -18,12 +18,14 @@ import { ensurePiperTool } from "./src/tools-bootstrap.ts";
 import { loadModeSetting, saveModeSetting, type TalkPiMode } from "./src/mode-settings.ts";
 import { createContainerManager } from "./src/satellite/container-manager.ts";
 import { createHeadlessSession } from "./src/headless/headless-session.ts";
+import { loadSilenceSettings, saveSilenceSettings, type SilenceSettings } from "./src/silence-settings.ts";
 
 type ExtensionContext = {
   ui: {
     setStatus(id: string, value: string): void;
     notify(message: string, level: "info" | "warning" | "error"): void;
     select(title: string, options: string[], opts?: { overlay?: boolean }): Promise<string | undefined>;
+    input?(title: string, placeholder?: string, opts?: { overlay?: boolean }): Promise<string | undefined>;
     pasteToEditor(text: string): void;
     isIdle?: () => boolean;
     getEditorText?: () => string;
@@ -60,6 +62,7 @@ export default function (pi: ExtensionAPI) {
   let muteState = createMuteState();
   let piperSelection: PiperPreferenceResolution | undefined;
   let mode: TalkPiMode = "push-to-talk";
+  let silenceSettings: SilenceSettings = { silenceMs: 1000, threshold: 400 };
   const containerManager = createContainerManager({ composeDir: config.composeDir });
 
   const syncContainerWithMode = async (nextMode: TalkPiMode): Promise<void> => {
@@ -76,6 +79,8 @@ export default function (pi: ExtensionAPI) {
   };
 
   const headlessSession = createHeadlessSession({
+    silenceThreshold: () => silenceSettings.threshold,
+    silenceMs: () => silenceSettings.silenceMs,
     transcribe: async (wavPath) => {
       const result = await transcribeAudioFile(wavPath, {
         ...config.whisper,
@@ -171,7 +176,8 @@ export default function (pi: ExtensionAPI) {
     const modelLabel = piperSelection?.activeModel?.label ?? path.basename(config.piper.modelPath);
     const outputLabel = piperSelection?.outputLabel ?? "Portuguese";
     const modeLabel = mode === "headless" ? "Headless" : "Push-to-talk";
-    return `${base} | Mode: ${modeLabel} | Voice Language: ${outputLabel} | Piper: ${modelLabel} | ${shortcutConfig.sendTranscriptKey.toUpperCase()} sends directly | ${shortcutConfig.insertTranscriptKey.toUpperCase()} inserts / toggles voice`;
+    const silenceLabel = `${(silenceSettings.silenceMs / 1000).toFixed(1)}s`;
+    return `${base} | Mode: ${modeLabel} | Silence: ${silenceLabel} | Voice Language: ${outputLabel} | Piper: ${modelLabel} | ${shortcutConfig.sendTranscriptKey.toUpperCase()} sends directly | ${shortcutConfig.insertTranscriptKey.toUpperCase()} inserts / toggles voice`;
   };
 
   const syncStatus = (ctx: ExtensionContext) => {
@@ -204,6 +210,7 @@ export default function (pi: ExtensionAPI) {
   pi.on("session_start", async (_event, ctx) => {
     activeCtx = ctx;
     mode = await loadModeSetting();
+    silenceSettings = await loadSilenceSettings();
     if (mode === "headless") {
       void applyModeRuntime(mode);
     }
@@ -365,6 +372,34 @@ export default function (pi: ExtensionAPI) {
           await saveModeSetting(nextMode);
           await applyModeRuntime(nextMode);
           ctx.ui.notify(`Mode set to ${nextMode === "headless" ? "Headless" : "Push-to-talk"}`, "info");
+          syncStatus(ctx);
+        },
+        chooseSilenceDetection: async () => {
+          const options = ["Pause length", "Sensitivity"];
+          const choice = await ctx.ui.select("Silence detection", options, { overlay: true });
+          const normalized = String(choice ?? "").trim().toLowerCase();
+          if (normalized === "pause length") {
+            const currentSeconds = (silenceSettings.silenceMs / 1000).toFixed(1);
+            const input = await ctx.ui.input?.("Silence delay in seconds", currentSeconds, { overlay: true });
+            if (input === undefined) return;
+            const seconds = Number(String(input).trim());
+            if (!Number.isFinite(seconds) || seconds <= 0) {
+              ctx.ui.notify("Invalid silence delay", "error");
+              return;
+            }
+            silenceSettings = { ...silenceSettings, silenceMs: Math.round(seconds * 1000) };
+            await saveSilenceSettings(silenceSettings);
+            ctx.ui.notify(`Silence delay set to ${seconds.toFixed(1)} seconds`, "info");
+          } else if (normalized === "sensitivity") {
+            const labels = ["Sensitive", "Balanced", "Strict"];
+            const selected = await ctx.ui.select("Speech sensitivity", labels, { overlay: true });
+            const index = labels.indexOf(String(selected ?? ""));
+            if (index < 0) return;
+            const thresholds = [200, 400, 800];
+            silenceSettings = { ...silenceSettings, threshold: thresholds[index] ?? 400 };
+            await saveSilenceSettings(silenceSettings);
+            ctx.ui.notify(`Sensitivity set to ${labels[index]}`, "info");
+          }
           syncStatus(ctx);
         },
         chooseVoiceLanguage: async () => {

@@ -12,8 +12,8 @@ import { createSilenceDetector } from "./silence-detector.ts";
 export type HeadlessSessionOptions = {
   host?: string;
   port?: number;
-  silenceThreshold?: number;
-  silenceMs?: number;
+  silenceThreshold?: number | (() => number);
+  silenceMs?: number | (() => number);
   maxUtteranceMs?: number;
   wavDir?: string;
   connectRetries?: number;
@@ -74,9 +74,14 @@ export function createHeadlessSession(options: HeadlessSessionOptions): Headless
   let stopped = false;
   let listening = false;
   let pcmChunks: Buffer[] = [];
+  const resolveValue = (value: number | (() => number) | undefined, fallback: number): number => {
+    if (typeof value === "function") return value();
+    return value ?? fallback;
+  };
+
   let detector = createSilenceDetector({
-    threshold: options.silenceThreshold,
-    silenceMs: options.silenceMs,
+    threshold: resolveValue(options.silenceThreshold, 400),
+    silenceMs: resolveValue(options.silenceMs, 1000),
   });
   let audioRate = 16000;
   let audioWidth = 2;
@@ -130,8 +135,8 @@ export function createHeadlessSession(options: HeadlessSessionOptions): Headless
       listening = true;
       pcmChunks = [];
       detector = createSilenceDetector({
-        threshold: options.silenceThreshold,
-        silenceMs: options.silenceMs,
+        threshold: resolveValue(options.silenceThreshold, 400),
+        silenceMs: resolveValue(options.silenceMs, 1000),
       });
       utteranceStartedAt = Date.now();
       options.onNotify?.("Listening…", "info");

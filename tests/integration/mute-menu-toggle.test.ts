@@ -29,10 +29,11 @@ async function run() {
     getStatusText: () => (muted ? "Muted" : "Ready"),
     getModeLabel: () => "Push-to-talk",
     chooseMode: async () => undefined,
+    chooseSilenceDetection: async () => undefined,
   });
 
   assert.ok(titles[0]?.includes("Unmuted"));
-  assert.deepEqual(optionSets[0], ["Status", "Voice Language", "Mode", "Mute", "Close"]);
+  assert.deepEqual(optionSets[0], ["Status", "Voice Language", "Mode", "Silence detection", "Mute", "Close"]);
   assert.ok(notifications.includes("Status: Ready"));
   assert.ok(notifications.includes("Extension muted"));
   assert.equal(muted, true);

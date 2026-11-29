@@ -14,6 +14,7 @@ export type UnifiedTalkMenuState = {
   getModeLabel(): string;
   chooseVoiceLanguage(): Promise<void> | void;
   chooseMode(): Promise<void> | void;
+  chooseSilenceDetection(): Promise<void> | void;
 };
 
 export async function openUnifiedTalkMenu(ctx: UnifiedTalkMenuContext, state: UnifiedTalkMenuState): Promise<void> {
@@ -40,6 +41,11 @@ export async function openUnifiedTalkMenu(ctx: UnifiedTalkMenuContext, state: Un
 
     if (action === "mode") {
       await state.chooseMode();
+      continue;
+    }
+
+    if (action === "silence-detection") {
+      await state.chooseSilenceDetection();
       continue;
     }
 
