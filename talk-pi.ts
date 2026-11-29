@@ -17,6 +17,7 @@ import { loadVoiceSettingsStartupState, persistVoiceSettingsMute } from "./src/v
 import { ensurePiperTool } from "./src/tools-bootstrap.ts";
 import { loadModeSetting, saveModeSetting, type TalkPiMode } from "./src/mode-settings.ts";
 import { createContainerManager } from "./src/satellite/container-manager.ts";
+import { createHeadlessSession } from "./src/headless/headless-session.ts";
 
 type ExtensionContext = {
   ui: {
@@ -71,6 +72,46 @@ export default function (pi: ExtensionAPI) {
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       activeCtx?.ui.notify(`Satellite ${nextMode === "headless" ? "start" : "stop"} failed: ${message}`, "error");
+    }
+  };
+
+  const headlessSession = createHeadlessSession({
+    transcribe: async (wavPath) => {
+      const result = await transcribeAudioFile(wavPath, {
+        ...config.whisper,
+        language: process.env.TALK_PI_WHISPER_LANGUAGE ?? piperSelection?.whisperLanguage ?? "pt",
+        onNotify: (message, level) => activeCtx?.ui.notify(message, level ?? "info"),
+      });
+      return result.text;
+    },
+    onTranscript: (text) => {
+      const deliverAs = activeCtx?.isIdle?.() === false ? { deliverAs: "followUp" as const } : undefined;
+      pi.sendUserMessage(text, deliverAs);
+      activeCtx?.ui.notify("Transcript sent", "info");
+    },
+    onNotify: (message, level) => activeCtx?.ui.notify(message, level),
+  });
+
+  const syncHeadlessSessionWithMode = async (nextMode: TalkPiMode): Promise<void> => {
+    try {
+      if (nextMode === "headless") {
+        await headlessSession.start();
+      } else {
+        await headlessSession.stop();
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      activeCtx?.ui.notify(`Headless session ${nextMode === "headless" ? "start" : "stop"} failed: ${message}`, "error");
+    }
+  };
+
+  const applyModeRuntime = async (nextMode: TalkPiMode): Promise<void> => {
+    if (nextMode === "headless") {
+      await syncContainerWithMode(nextMode);
+      await syncHeadlessSessionWithMode(nextMode);
+    } else {
+      await syncHeadlessSessionWithMode(nextMode);
+      await syncContainerWithMode(nextMode);
     }
   };
 
@@ -164,7 +205,7 @@ export default function (pi: ExtensionAPI) {
     activeCtx = ctx;
     mode = await loadModeSetting();
     if (mode === "headless") {
-      void syncContainerWithMode(mode);
+      void applyModeRuntime(mode);
     }
     const startupState = await loadVoiceSettingsStartupState();
     piperSelection = startupState.selection;
@@ -298,6 +339,10 @@ export default function (pi: ExtensionAPI) {
     }
   });
 
+  pi.on("session_shutdown", async () => {
+    await headlessSession.stop().catch(() => undefined);
+  });
+
   pi.registerCommand?.("talk-pi", {
     description: "Open the unified talk menu",
     handler: async (_args, ctx) => {
@@ -318,7 +363,7 @@ export default function (pi: ExtensionAPI) {
           const nextMode: TalkPiMode = index === 1 ? "headless" : "push-to-talk";
           mode = nextMode;
           await saveModeSetting(nextMode);
-          await syncContainerWithMode(nextMode);
+          await applyModeRuntime(nextMode);
           ctx.ui.notify(`Mode set to ${nextMode === "headless" ? "Headless" : "Push-to-talk"}`, "info");
           syncStatus(ctx);
         },
