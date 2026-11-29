@@ -40,6 +40,10 @@ export function createWyomingClient(options: WyomingClientOptions = {}): Wyoming
 
       sock.on("data", (chunk) => {
         for (const message of decoder.push(chunk)) {
+          if (message.type === "ping") {
+            void this.send("pong", { text: message.data.text ?? null }).catch(() => undefined);
+            continue;
+          }
           options.onEvent?.(message);
         }
       });
@@ -53,6 +57,7 @@ export function createWyomingClient(options: WyomingClientOptions = {}): Wyoming
 
       await connected;
       await this.send("describe");
+      await this.send("ping");
     },
 
     async disconnect(): Promise<void> {
